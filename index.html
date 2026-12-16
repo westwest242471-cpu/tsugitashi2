@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2f5d50">
+<title>つぎたしメモ</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<style>
+  :root{
+    --bg:#f6f4ef; --card:#ffffff; --ink:#22302b; --sub:#6b7671;
+    --main:#2f5d50; --main2:#e3ece8; --danger:#b4443a; --line:#dcd8cf;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;font-size:16px}
+  header{position:sticky;top:0;z-index:5;background:var(--main);color:#fff;
+    padding:calc(env(safe-area-inset-top) + 10px) 14px 10px;display:flex;align-items:center;gap:10px}
+  header h1{font-size:18px;margin:0;flex:1}
+  header .count{font-size:13px;background:rgba(255,255,255,.18);padding:3px 10px;border-radius:99px}
+  main{padding:12px 12px 120px;max-width:720px;margin:0 auto}
+  button{font:inherit;border:0;border-radius:10px;padding:10px 12px;cursor:pointer}
+  .btn-main{background:var(--main);color:#fff}
+  .btn-sub{background:var(--main2);color:var(--main)}
+  .btn-danger{background:#f4e1df;color:var(--danger)}
+  .row{display:flex;gap:8px}
+  .row>button{flex:1}
+  .addbox{margin-top:10px;display:none}
+  .addbox.open{display:block}
+  textarea,input[type=text]{width:100%;font:inherit;border:1px solid var(--line);border-radius:10px;
+    padding:10px;background:#fff;color:var(--ink)}
+  textarea{min-height:120px;resize:vertical}
+  .addbox input{margin-bottom:6px}
+  .addbox .row{margin-top:6px}
+  details.settings{margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+  details.settings summary{cursor:pointer;color:var(--sub);font-size:14px}
+  .settings label{display:flex;align-items:center;gap:8px;padding:6px 0;font-size:15px}
+  .settings input[type=checkbox]{width:20px;height:20px}
+  .list{margin-top:12px;display:flex;flex-direction:column;gap:10px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+  .card .meta{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--sub)}
+  .card .meta .no{background:var(--main2);color:var(--main);border-radius:6px;padding:1px 7px;font-weight:bold}
+  .card .meta .sp{flex:1}
+  .card .meta button{padding:4px 9px;font-size:13px;background:transparent;color:var(--sub)}
+  .card .meta button.del{color:var(--danger)}
+  .card .title{font-weight:bold;margin-top:6px;font-size:15px}
+  .card .url{font-size:12px;color:var(--main);word-break:break-all;margin-top:2px}
+  .card .text{white-space:pre-wrap;word-break:break-word;margin-top:6px;font-size:15px;line-height:1.6}
+  .card .text.fold{max-height:9.6em;overflow:hidden;position:relative}
+  .card .text.fold::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2.4em;
+    background:linear-gradient(transparent,#fff)}
+  .card .more{font-size:13px;color:var(--main);background:none;padding:4px 0}
+  .empty{text-align:center;color:var(--sub);padding:40px 10px;line-height:1.8;font-size:14px}
+  footer{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);
+    padding:8px 10px calc(env(safe-area-inset-bottom) + 8px);z-index:5}
+  footer .row{max-width:720px;margin:0 auto}
+  footer button{font-size:14px;padding:10px 4px}
+  #toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#22302b;color:#fff;
+    padding:10px 14px;border-radius:10px;font-size:14px;display:none;align-items:center;gap:12px;z-index:20;
+    max-width:92vw;box-shadow:0 4px 14px rgba(0,0,0,.2)}
+  #toast.show{display:flex}
+  #toast button{background:#fff;color:#22302b;padding:5px 10px;font-size:13px}
+</style>
+</head>
+<body>
+<header>
+  <h1>つぎたしメモ</h1>
+  <span class="count" id="count">0件</span>
+</header>
+
+<main>
+  <div class="row">
+    <button class="btn-main" id="btnPaste">📋 クリップボードから追加</button>
+    <button class="btn-sub" id="btnManual">✏️ 手入力</button>
+  </div>
+
+  <div class="addbox" id="addbox">
+    <input type="text" id="inTitle" placeholder="タイトル（任意）">
+    <input type="text" id="inUrl" placeholder="URL（任意）">
+    <textarea id="inText" placeholder="ここに貼り付け・入力"></textarea>
+    <div class="row">
+      <button class="btn-sub" id="btnCancel">閉じる</button>
+      <button class="btn-main" id="btnAdd">下に追加</button>
+    </div>
+  </div>
+
+  <details class="settings">
+    <summary>⚙ まとめ出力の設定</summary>
+    <label><input type="checkbox" id="setDate"> 追加日時を入れる</label>
+    <label><input type="checkbox" id="setTitle"> タイトルを入れる</label>
+    <label><input type="checkbox" id="setUrl"> URLを入れる</label>
+    <label><input type="checkbox" id="setSep"> 記事の間に区切り線を入れる</label>
+  </details>
+
+  <div class="list" id="list"></div>
+</main>
+
+<footer>
+  <div class="row">
+    <button class="btn-sub" id="btnCopyAll">全文コピー</button>
+    <button class="btn-sub" id="btnSave">.txt保存</button>
+    <button class="btn-sub" id="btnShare">共有</button>
+    <button class="btn-danger" id="btnClear">全消去</button>
+  </div>
+</footer>
+
+<div id="toast"><span id="toastMsg"></span><button id="toastBtn" hidden></button></div>
+
+<script>
+(() => {
+  'use strict';
+
+  // ===== 保存キー =====
+  const KEY_ENTRIES  = 'tsugitashi.entries.v1';
+  const KEY_SETTINGS = 'tsugitashi.settings.v1';
+  const SEP_LINE = '────────────────';
+
+  // ===== データ読み込み =====
+  function load(key, def){
+    try { const v = JSON.parse(localStorage.getItem(key)); return v ?? def; }
+    catch(e){ return def; }
+  }
+  function save(){
+    try {
+      localStorage.setItem(KEY_ENTRIES, JSON.stringify(entries));
+      localStorage.setItem(KEY_SETTINGS, JSON.stringify(settings));
+    } catch(e){ toast('保存に失敗しました（容量オーバーの可能性）'); }
+  }
+  let entries  = load(KEY_ENTRIES, []);
+  let settings = Object.assign({date:true,title:true,url:true,sep:true}, load(KEY_SETTINGS, {}));
+
+  const $ = id => document.getElementById(id);
+
+  // ===== 日時表示 =====
+  const pad = n => String(n).padStart(2,'0');
+  function fmt(ms){
+    const d = new Date(ms);
+    return `${d.getFullYear()}/${pad(d.getMonth()+1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
+  // ===== トースト =====
+  let toastTimer = null;
+  function toast(msg, actionLabel, action){
+    $('toastMsg').textContent = msg;
+    const b = $('toastBtn');
+    if (actionLabel){ b.hidden = false; b.textContent = actionLabel; b.onclick = () => { action(); hideToast(); }; }
+    else { b.hidden = true; b.onclick = null; }
+    $('toast').classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(hideToast, actionLabel ? 5000 : 2200);
+  }
+  function hideToast(){ $('toast').classList.remove('show'); }
+
+  // ===== 追加処理 =====
+  function addEntry({title='', url='', text=''}){
+    title = title.trim(); url = url.trim(); text = text.replace(/\s+$/,'').replace(/^\s*\n/,'');
+
+    // 共有時にURLが本文側に入ってくるケースを整理
+    if (!url){
+      const m = text.match(/(?:^|\s)(https?:\/\/\S+)\s*$/);
+      if (m){ url = m[1]; text = text.slice(0, text.length - m[0].length).trim(); }
+    }
+    if (!title && !url && !text){ toast('追加する内容がありません'); return false; }
+
+    // 直前と同じ内容なら二重追加しない
+    const last = entries[entries.length-1];
+    if (last && last.text === text && last.url === url && last.title === title){
+      toast('直前と同じ内容なので追加しませんでした'); return false;
+    }
+
+    entries.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2,6),
+                   at: Date.now(), title, url, text });
+    save(); render();
+    window.scrollTo({top: document.body.scrollHeight, behavior:'smooth'});
+    toast(`${entries.length}件目として追加しました`);
+    return true;
+  }
+
+  // ===== 共有メニューから受け取り（Web Share Target / GET） =====
+  function receiveShare(){
+    const p = new URLSearchParams(location.search);
+    if (!p.has('text') && !p.has('url') && !p.has('title')) return;
+    addEntry({ title: p.get('title') || '', url: p.get('url') || '', text: p.get('text') || '' });
+    // 再読み込みで二重追加されないようにURLを消す
+    history.replaceState(null, '', location.pathname);
+  }
+
+  // ===== まとめテキスト作成 =====
+  function buildAll(){
+    return entries.map(e => {
+      const head = [];
+      if (settings.date) head.push(`■ ${fmt(e.at)}`);
+      if (settings.title && e.title) head.push(e.title);
+      if (settings.url && e.url) head.push(e.url);
+      const parts = [];
+      if (head.length) parts.push(head.join('\n'));
+      if (e.text) parts.push(e.text);
+      return parts.join('\n\n');
+    }).join(settings.sep ? `\n\n${SEP_LINE}\n\n` : '\n\n');
+  }
+
+  // ===== 一覧表示 =====
+  function render(){
+    $('count').textContent = `${entries.length}件`;
+    const list = $('list');
+    list.innerHTML = '';
+    if (!entries.length){
+      list.innerHTML = '<div class="empty">まだ何もありません。<br>記事のテキストを選んで「共有」→「つぎたしメモ」<br>または上のボタンから追加できます。</div>';
+      return;
+    }
+    entries.forEach((e, i) => {
+      const c = document.createElement('div');
+      c.className = 'card';
+
+      const meta = document.createElement('div');
+      meta.className = 'meta';
+      meta.innerHTML = `<span class="no">${i+1}</span><span>${fmt(e.at)}</span><span class="sp"></span>`;
+      const up = mkBtn('↑', () => move(i,-1)); up.disabled = i===0;
+      const dn = mkBtn('↓', () => move(i, 1)); dn.disabled = i===entries.length-1;
+      const del = mkBtn('削除', () => remove(i)); del.className = 'del';
+      meta.append(up, dn, del);
+      c.append(meta);
+
+      if (e.title){ const t = document.createElement('div'); t.className='title'; t.textContent=e.title; c.append(t); }
+      if (e.url){ const u = document.createElement('div'); u.className='url'; u.textContent=e.url; c.append(u); }
+      if (e.text){
+        const tx = document.createElement('div');
+        tx.className = 'text'; tx.textContent = e.text;
+        c.append(tx);
+        if (e.text.split('\n').length > 6 || e.text.length > 240){
+          tx.classList.add('fold');
+          const more = mkBtn('▼ 全文を表示', () => {
+            const f = tx.classList.toggle('fold');
+            more.textContent = f ? '▼ 全文を表示' : '▲ たたむ';
+          });
+          more.className = 'more';
+          c.append(more);
+        }
+      }
+      list.append(c);
+    });
+  }
+  function mkBtn(label, fn){ const b = document.createElement('button'); b.textContent = label; b.onclick = fn; return b; }
+
+  // ===== 並べ替え・削除 =====
+  function move(i, d){
+    const j = i + d;
+    if (j < 0 || j >= entries.length) return;
+    [entries[i], entries[j]] = [entries[j], entries[i]];
+    save(); render();
+  }
+  function remove(i){
+    const removed = entries.splice(i, 1)[0];
+    save(); render();
+    toast('削除しました', '元に戻す', () => { entries.splice(i, 0, removed); save(); render(); });
+  }
+
+  // ===== ボタン：クリップボードから追加 =====
+  $('btnPaste').onclick = async () => {
+    try {
+      const t = await navigator.clipboard.readText();
+      if (!t || !t.trim()){ toast('クリップボードが空です'); return; }
+      addEntry({ text: t });
+    } catch(e){
+      openManual();
+      toast('読み取れませんでした。下の欄に長押しで貼り付けてください');
+    }
+  };
+
+  // ===== 手入力欄 =====
+  function openManual(){ $('addbox').classList.add('open'); $('inText').focus(); }
+  $('btnManual').onclick = () => {
+    const box = $('addbox');
+    box.classList.contains('open') ? box.classList.remove('open') : openManual();
+  };
+  $('btnCancel').onclick = () => $('addbox').classList.remove('open');
+  $('btnAdd').onclick = () => {
+    const ok = addEntry({ title:$('inTitle').value, url:$('inUrl').value, text:$('inText').value });
+    if (ok){ $('inTitle').value=''; $('inUrl').value=''; $('inText').value=''; }
+  };
+
+  // ===== 設定 =====
+  [['setDate','date'],['setTitle','title'],['setUrl','url'],['setSep','sep']].forEach(([id,k]) => {
+    $(id).checked = !!settings[k];
+    $(id).onchange = () => { settings[k] = $(id).checked; save(); };
+  });
+
+  // ===== 出力：全文コピー =====
+  $('btnCopyAll').onclick = async () => {
+    if (!entries.length){ toast('まだ何もありません'); return; }
+    const all = buildAll();
+    try { await navigator.clipboard.writeText(all); toast(`${entries.length}件分をコピーしました`); }
+    catch(e){
+      // 失敗時の予備手段
+      const ta = document.createElement('textarea'); ta.value = all; document.body.append(ta);
+      ta.select(); const ok = document.execCommand('copy'); ta.remove();
+      toast(ok ? `${entries.length}件分をコピーしました` : 'コピーできませんでした');
+    }
+  };
+
+  // ===== 出力：.txt保存 =====
+  function fileName(){
+    const d = new Date();
+    return `tsugitashi_${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}.txt`;
+  }
+  $('btnSave').onclick = () => {
+    if (!entries.length){ toast('まだ何もありません'); return; }
+    // 先頭のBOMは、Windowsの古いメモ帳等でも文字化けしないため
+    const blob = new Blob(['﻿' + buildAll()], {type:'text/plain;charset=utf-8'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = fileName();
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+    toast('ダウンロードフォルダに保存しました');
+  };
+
+  // ===== 出力：共有（ファイルで送れる場合はファイル、無理ならテキスト） =====
+  $('btnShare').onclick = async () => {
+    if (!entries.length){ toast('まだ何もありません'); return; }
+    const all = buildAll();
+    try {
+      const file = new File(['﻿' + all], fileName(), {type:'text/plain'});
+      if (navigator.canShare && navigator.canShare({files:[file]})){
+        await navigator.share({files:[file], title:'つぎたしメモ'});
+      } else if (navigator.share){
+        await navigator.share({text: all, title:'つぎたしメモ'});
+      } else {
+        toast('この端末では共有できません。全文コピーを使ってください');
+      }
+    } catch(e){ /* 共有画面を閉じただけなら何もしない */ }
+  };
+
+  // ===== 全消去 =====
+  $('btnClear').onclick = () => {
+    if (!entries.length) return;
+    if (!confirm(`${entries.length}件をすべて消去します。よろしいですか？`)) return;
+    const backup = entries;
+    entries = []; save(); render();
+    toast('全消去しました', '元に戻す', () => { entries = backup; save(); render(); });
+  };
+
+  // ===== 起動 =====
+  render();
+  receiveShare();
+
+  if ('serviceWorker' in navigator){
+    navigator.serviceWorker.register('./sw.js').catch(()=>{});
+  }
+})();
+</script>
+</body>
+</html>
